@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sign Up - Brain Tumor Detection</title>
+    <style>
+        :root {
+            --bg: #0a0e1a; --bg-card: #111827; --accent: #3b82f6;
+            --accent-glow: #60a5fa; --text-primary: #e8edf7;
+            --text-secondary: #94a3b8; --border: #1f2937;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(ellipse at top, #0f172a 0%, var(--bg) 60%);
+            color: var(--text-primary);
+            margin: 0; padding: 60px 20px; min-height: 100vh; text-align: center;
+        }
+        .container {
+            background: var(--bg-card); max-width: 420px; margin: auto;
+            padding: 40px; border-radius: 20px; border: 1px solid var(--border);
+            box-shadow: 0 0 40px rgba(59, 130, 246, 0.08);
+        }
+        h1 {
+            font-size: 24px; font-weight: 600; margin: 0 0 20px;
+            background: linear-gradient(135deg, #ffffff 0%, #93c5fd 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        input {
+            width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px;
+            border: 1px solid var(--border); background: rgba(59,130,246,0.05);
+            color: var(--text-primary); font-size: 14px;
+        }
+        button {
+            background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+            color: white; border: none; padding: 14px; border-radius: 12px;
+            font-size: 15px; font-weight: 500; cursor: pointer; width: 100%;
+            margin-top: 12px; box-shadow: 0 4px 20px rgba(59, 130, 246, 0.35);
+        }
+button:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(59, 130, 246, 0.5); }
+button:active { transform: translateY(0); }
+        .error { color: #f87171; font-size: 13px; margin-top: 10px; }
+        a { color: var(--accent-glow); font-size: 14px; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Create Doctor Account</h1>
+        <form method="POST">
+            <input type="text" name="username" placeholder="Username" required>
+            <input type="password" name="password" placeholder="Password" required>
+            <button type="submit">Sign Up</button>
+        </form>
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <p style="margin-top:16px;">Already have an account? <a href="/login">Log in</a></p>
+    </div>
+</body>
+</html>

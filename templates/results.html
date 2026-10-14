@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Analysis Results</title>
+    <style>
+    :root {
+        --bg: #0a0e1a;
+        --bg-card: #111827;
+        --accent: #3b82f6;
+        --accent-glow: #60a5fa;
+        --accent-dim: #1e3a5f;
+        --text-primary: #e8edf7;
+        --text-secondary: #94a3b8;
+        --border: #1f2937;
+    }
+    * { box-sizing: border-box; }
+    body {
+        font-family: 'Segoe UI', Roboto, sans-serif;
+        background: radial-gradient(ellipse at top, #0f172a 0%, var(--bg) 60%);
+        color: var(--text-primary);
+        padding: 40px 20px;
+        min-height: 100vh;
+    }
+    .container {
+        background: var(--bg-card);
+        max-width: 900px;
+        margin: auto;
+        padding: 30px;
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        box-shadow: 0 0 40px rgba(59, 130, 246, 0.08);
+    }
+    h1 {
+        text-align: center;
+        font-size: 26px;
+        font-weight: 600;
+        background: linear-gradient(135deg, #ffffff 0%, #93c5fd 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .images { display: flex; justify-content: space-around; flex-wrap: wrap; margin: 20px 0; }
+    .images div { text-align: center; margin: 10px; }
+    .images p { color: var(--text-secondary); font-size: 13px; }
+    img { max-width: 250px; border-radius: 12px; border: 1px solid var(--border); }
+    .result-box {
+        background: rgba(59,130,246,0.05);
+        border: 1px solid var(--border);
+        padding: 20px;
+        border-radius: 16px;
+        margin-top: 20px;
+    }
+    .prob-bar { background: rgba(255,255,255,0.05); border-radius: 8px; margin: 6px 0; overflow: hidden; }
+    .prob-fill {
+        background: linear-gradient(90deg, var(--accent) 0%, #2563eb 100%);
+        color: white;
+        padding: 6px 12px;
+        font-size: 13px;
+        border-radius: 8px;
+    }
+    a.back-link, a.pdf-link {
+        display: block;
+        text-align: center;
+        margin-top: 14px;
+        color: var(--accent-glow);
+        text-decoration: none;
+    }
+    a.back-link:hover, a.pdf-link:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Analysis Results</h1>
+        <div class="images">
+            <div>
+                <p><strong>Original MRI</strong></p>
+                <img src="/{{ original_image }}" alt="Original">
+            </div>
+            <div>
+                <p><strong>Grad-CAM Heatmap</strong></p>
+                <img src="/{{ gradcam_image }}" alt="Grad-CAM">
+            </div>
+            {% if mask_image %}
+            <div>
+                <p><strong>Segmentation Mask</strong></p>
+                <img src="/{{ mask_image }}" alt="Mask">
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="result-box">
+            <h3 style="color:var(--text-primary); -webkit-text-fill-color: var(--text-primary); background:none;">Predicted Class: {{ predicted_class }}</h3>
+            <p style="color:var(--text-secondary);">Confidence: {{ confidence }}%</p>
+
+            <h4 style="color:var(--text-primary);">All Probabilities:</h4>
+            {% for label, prob in all_probabilities.items() %}
+                <div class="prob-bar">
+                    <div class="prob-fill" style="width: {{ prob }}%;">{{ label }}: {{ prob }}%</div>
+                </div>
+            {% endfor %}
+
+            {% if tumor_area %}
+                <p style="margin-top:15px; color:var(--text-secondary);"><strong style="color:var(--text-primary);">Tumor Area:</strong> {{ tumor_area }}% of image</p>
+            {% endif %}
+        </div>
+
+        <a class="pdf-link" href="/download-pdf/{{ unique_id }}">📄 Download PDF Report</a>
+        <a class="back-link" href="/">⬅ Analyze another image</a>
+                <p style="text-align:center; margin-top:10px; font-size:13px;"><a href="/history" style="color:var(--text-secondary);">📋 History</a> &nbsp;|&nbsp; <a href="/logout" style="color:var(--text-secondary);">Logout</a></p>
+        <p style="text-align:center; margin-top:10px;"><a href="/volume-demo">📊 Need real tumor volume? Try 3D Volume Analysis</a></p>
+    </div>
+</body>
+</html>

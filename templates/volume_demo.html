@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>3D Volume Analysis Demo</title>
+  <style>
+    :root {
+        --bg: #0a0e1a;
+        --bg-card: #111827;
+        --accent: #3b82f6;
+        --accent-glow: #60a5fa;
+        --accent-dim: #1e3a5f;
+        --text-primary: #e8edf7;
+        --text-secondary: #94a3b8;
+        --border: #1f2937;
+        --warning-bg: rgba(251, 191, 36, 0.08);
+        --warning-border: rgba(251, 191, 36, 0.3);
+        --warning-text: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+        font-family: 'Segoe UI', Roboto, sans-serif;
+        background: radial-gradient(ellipse at top, #0f172a 0%, var(--bg) 60%);
+        color: var(--text-primary);
+        padding: 40px 20px;
+        min-height: 100vh;
+    }
+    .container {
+        background: var(--bg-card);
+        max-width: 800px;
+        margin: auto;
+        padding: 30px;
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        box-shadow: 0 0 40px rgba(59, 130, 246, 0.08);
+    }
+    h1 {
+        text-align: center;
+        font-size: 26px;
+        font-weight: 600;
+        background: linear-gradient(135deg, #ffffff 0%, #93c5fd 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .note {
+        background: var(--warning-bg);
+        border: 1px solid var(--warning-border);
+        color: var(--warning-text);
+        padding: 16px;
+        border-radius: 12px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+    img { max-width: 100%; border-radius: 12px; border: 1px solid var(--border); display: block; margin: 20px auto; }
+    .result-box {
+        background: rgba(59,130,246,0.05);
+        border: 1px solid var(--border);
+        padding: 20px;
+        border-radius: 16px;
+        margin-top: 20px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    td, th { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; color: var(--text-secondary); }
+    th { color: var(--text-primary); }
+    input[type=file] {
+        margin: 10px 0;
+        color: var(--text-secondary);
+        background: rgba(59,130,246,0.05);
+        border: 1px dashed rgba(59,130,246,0.3);
+        border-radius: 12px;
+        padding: 14px;
+        width: 100%;
+    }
+    button {
+        background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+        color: white;
+        border: none;
+        padding: 14px 30px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 500;
+        cursor: pointer;
+        width: 100%;
+        margin-top: 10px;
+        box-shadow: 0 4px 20px rgba(59, 130, 246, 0.35);
+        transition: all 0.2s ease;
+    }
+    button:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(59, 130, 246, 0.5); }
+    a.back-link { display: block; text-align: center; margin-top: 20px; color: var(--accent-glow); text-decoration: none; }
+    a.back-link:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 3D Tumor Volume Analysis</h1>
+        <div class="note">
+            <strong>Note:</strong> Accurate 3D volume measurement requires full 3D MRI scans (NIfTI format),
+            not single 2D slices. Upload a patient's 3D FLAIR scan and its segmentation mask (both in NIfTI/.nii.gz format)
+            to calculate real tumor volume.
+        </div>
+
+        {% if show_form %}
+        <form action="/volume-demo/analyze" method="POST" enctype="multipart/form-data">
+            <p><strong>FLAIR MRI file (.nii.gz):</strong></p>
+            <input type="file" name="flair_file" accept=".nii,.nii.gz" required>
+            <p><strong>Segmentation Mask file (.nii.gz):</strong></p>
+            <input type="file" name="seg_file" accept=".nii,.nii.gz" required>
+            <button type="submit">Calculate Volume</button>
+        </form>
+        {% else %}
+        <img src="/{{ volume_image }}" alt="Volume Analysis">
+
+        <div class="result-box">
+            <h3 style="color:var(--text-primary);">Case: {{ case_id }}</h3>
+            <p style="color:var(--text-secondary);">Image shape: {{ shape }} | Voxel dimensions: {{ voxel_dims }} mm</p>
+            <table>
+                <tr><th>Volume Type</th><th>Value</th></tr>
+                <tr><td>Whole Tumor (WT)</td><td>{{ wt_volume }} cm³</td></tr>
+                <tr><td>Tumor Core (TC)</td><td>{{ tc_volume }} cm³</td></tr>
+                <tr><td>Enhancing Tumor (ET)</td><td>{{ et_volume }} cm³</td></tr>
+            </table>
+        </div>
+        {% endif %}
+
+        <a class="back-link" href="/">⬅ Back to Home</a>
+                <p style="text-align:center; margin-top:10px; font-size:13px;"><a href="/history" style="color:var(--text-secondary);">📋 History</a> &nbsp;|&nbsp; <a href="/logout" style="color:var(--text-secondary);">Logout</a></p>
+    </div>
+</body>
+</html>

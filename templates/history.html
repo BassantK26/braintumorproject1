@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Analysis History</title>
+    <style>
+        :root {
+            --bg: #0a0e1a; --bg-card: #111827; --accent: #3b82f6;
+            --accent-glow: #60a5fa; --text-primary: #e8edf7;
+            --text-secondary: #94a3b8; --border: #1f2937;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(ellipse at top, #0f172a 0%, var(--bg) 60%);
+            color: var(--text-primary);
+            margin: 0; padding: 40px 20px; min-height: 100vh;
+        }
+        .container {
+            background: var(--bg-card); max-width: 800px; margin: auto;
+            padding: 30px; border-radius: 20px; border: 1px solid var(--border);
+            box-shadow: 0 0 40px rgba(59, 130, 246, 0.08);
+        }
+        h1 {
+            text-align: center; font-size: 26px; font-weight: 600;
+            background: linear-gradient(135deg, #ffffff 0%, #93c5fd 100%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 24px;
+        }
+        .record {
+            background: rgba(59,130,246,0.05);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .record-info p { margin: 2px 0; }
+        .record-class { font-weight: 500; font-size: 15px; color: var(--text-primary); text-transform: capitalize; }
+        .record-date { font-size: 13px; color: var(--text-secondary); }
+        .record-confidence {
+            background: var(--accent);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .empty { text-align: center; color: var(--text-secondary); padding: 40px 0; }
+        a.back-link { display: block; text-align: center; margin-top: 20px; color: var(--accent-glow); text-decoration: none; }
+        a.back-link:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📋 Analysis History</h1>
+
+        {% if records %}
+            {% for record in records %}
+            <div class="record">
+                <div class="record-info">
+                    <p class="record-class">{{ record.predicted_class }}</p>
+                    <p class="record-date">{{ record.timestamp.strftime('%Y-%m-%d %H:%M') }}</p>
+                </div>
+                <div class="record-confidence">{{ record.confidence }}%</div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="empty">No analyses yet. Upload an MRI scan to get started.</p>
+        {% endif %}
+
+        <a class="back-link" href="/">⬅ Back to Home</a>
+    </div>
+</body>
+</html>
