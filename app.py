@@ -18,7 +18,7 @@ from flask import Flask, render_template, request, redirect
 import uuid
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "brain-tumor-project-secret-key-2026"
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "local-dev-secret-key")
 db_url = os.environ.get("DATABASE_URL", "sqlite:///users.db")
 if db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql://", 1)
@@ -99,13 +99,35 @@ def make_gradcam_heatmap(img_array, model, base_model):
     heatmap = tf.maximum(heatmap, 0) / (tf.math.reduce_max(heatmap) + 1e-8)
     return heatmap.numpy(), pred_index.numpy(), predictions.numpy()[0]
 
-def overlay_gradcam(img, heatmap, alpha=0.4):
-    heatmap_resized = tf.image.resize(heatmap[..., np.newaxis], (img.shape[0], img.shape[1]))
-    heatmap_resized = np.uint8(255 * heatmap_resized.numpy().squeeze())
+def overlay_gradcam(img, heatmap, alpha=0.35):
+    heatmap_resized = tf.image.resize(
+        heatmap[..., np.newaxis],
+        (img.shape[0], img.shape[1])
+    ).numpy().squeeze()
+
+    # Remove very weak activations for a cleaner visualization
+    heatmap_resized = np.where(
+        heatmap_resized < 0.25,
+        0,
+        heatmap_resized
+    )
+
+    max_val = np.max(heatmap_resized)
+    if max_val > 0:
+        heatmap_resized = heatmap_resized / max_val
+
+    heatmap_uint8 = np.uint8(255 * heatmap_resized)
+
     jet = plt.get_cmap("jet")
     jet_colors = jet(np.arange(256))[:, :3]
-    jet_heatmap = jet_colors[heatmap_resized]
-    superimposed = jet_heatmap * alpha + img
+    jet_heatmap = jet_colors[heatmap_uint8]
+
+    # Proper transparent overlay
+    superimposed = (
+        (1 - alpha) * img +
+        alpha * jet_heatmap
+    )
+
     superimposed = np.clip(superimposed, 0, 1)
     return superimposed
 
