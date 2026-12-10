@@ -16,6 +16,8 @@ matplotlib.use("Agg")  # مهم عشان الserver يشتغل من غير displ
 import matplotlib.pyplot as plt
 from flask import Flask, render_template, request, redirect
 import uuid
+import re
+import tempfile
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "local-dev-secret-key")
@@ -298,23 +300,136 @@ import nibabel as nib
 
 BRATS_FOLDER = "brats_sample"
 
-def calculate_tumor_volume(seg_path):
-    seg_img = nib.load(seg_path)
-    seg_data = seg_img.get_fdata()
-    voxel_dims = tuple(float(d) for d in seg_img.header.get_zooms())
-    voxel_volume_mm3 = voxel_dims[0] * voxel_dims[1] * voxel_dims[2]
+def detect_volume_protocol(mri_filename, seg_filename, label_values):
+    mri_name = os.path.basename(mri_filename).lower()
+    seg_name = os.path.basename(seg_filename).lower()
+    values = set(label_values)
+    brats_seg = re.fullmatch(
+        r"(brats2021[_-]\d+)[_-]seg\.nii(?:\.gz)?",
+        seg_name
+    )
 
-    wt_voxels = int(np.sum(seg_data > 0))
-    tc_voxels = int(np.sum((seg_data == 1) | (seg_data == 4)))
-    et_voxels = int(np.sum(seg_data == 4))
+    if brats_seg:
+        brats_mri = re.fullmatch(
+            r"(brats2021[_-]\d+)[_-](?:flair|t1|t1ce|t2)\.nii(?:\.gz)?",
+            mri_name
+        )
+
+        if not brats_mri or brats_mri.group(1) != brats_seg.group(1):
+            raise ValueError("MRI and segmentation files do not match.")
+
+        if not values.issubset({0, 1, 2, 4}):
+            raise ValueError("Unsupported segmentation labels.")
+
+        return "brats2021"
+
+    men_seg = re.fullmatch(
+        r"(brats-men-\d+-\d+)[_-]seg\.nii(?:\.gz)?",
+        seg_name
+    )
+
+    if men_seg:
+        men_mri = re.fullmatch(
+            r"(brats-men-\d+-\d+)[_-](?:t1c|t1n|t2w|t2f)\.nii(?:\.gz)?",
+            mri_name
+        )
+
+        if not men_mri or men_mri.group(1) != men_seg.group(1):
+            raise ValueError("MRI and segmentation files do not match.")
+
+        if not values.issubset({0, 1, 2, 3}):
+            raise ValueError("Unsupported segmentation labels.")
+
+        return "brats_men"
+
+    pit_mask = re.fullmatch(
+        r"(\d+)_mask\.nii(?:\.gz)?",
+        seg_name
+    )
+    pit_image = re.fullmatch(
+        r"(\d+)_t1\.nii(?:\.gz)?",
+        mri_name
+    )
+    if pit_mask and pit_image:
+        if pit_mask.group(1) != pit_image.group(1):
+            raise ValueError("MRI and segmentation files do not match.")
+
+        if not values.issubset({0, 1, 2}):
+            raise ValueError("Unsupported segmentation labels.")
+
+        return "pituitary_medotter"
+
+    raise ValueError(
+        "This segmentation format is not supported. "
+        "Please check the MRI and segmentation files."
+    )
+
+def calculate_tumor_volume(seg_path, protocol):
+    seg_img = nib.load(seg_path)
+    seg_data = np.asanyarray(seg_img.dataobj)
+    if seg_data.ndim != 3:
+        raise ValueError("Segmentation must be a 3D NIfTI file.")
+
+    if not np.all(np.isfinite(seg_data)):
+        raise ValueError("Segmentation contains invalid values.")
+
+    if not np.all(seg_data == np.round(seg_data)):
+        raise ValueError("Segmentation labels must be integers.")
+    voxel_volume_mm3 = abs(
+        float(np.linalg.det(seg_img.affine[:3, :3]))
+    )
+    if not np.isfinite(voxel_volume_mm3) or voxel_volume_mm3 <= 0:
+        raise ValueError("Invalid voxel dimensions.")
+
+    voxel_dims = tuple(
+        float(x) for x in seg_img.header.get_zooms()[:3]
+    )
+    labels = set(int(v) for v in np.unique(seg_data))
+
+ 
+    specifications = {
+        "brats2021": ({0, 1, 2, 4}, [
+            ("Whole Tumor (WT)", (1, 2, 4)),
+            ("Tumor Core (TC)", (1, 4)),
+            ("Enhancing Tumor (ET)", (4,))]),
+        "brats_men": ({0, 1, 2, 3}, [
+            ("Whole Tumor Region", (1, 2, 3)),
+            ("Tumor Tissue", (1, 3)),
+            ("Enhancing Tumor", (3,))]),
+        "pituitary_medotter": ({0, 1, 2}, [
+            ("Segmented Tumor/Gland Region", (1,))])
+    }
+
+    if protocol not in specifications:
+        raise ValueError("Unsupported segmentation format.")
+
+    allowed_labels, regions = specifications[protocol]
+
+    if not labels.issubset(allowed_labels):
+        raise ValueError("Segmentation labels are not supported.")
+
+    measurements = []
+
+    for name, region_labels in regions:
+        voxel_count = int(
+            np.count_nonzero(np.isin(seg_data, region_labels))
+        )
+
+        volume_cm3 = round(
+            voxel_count * voxel_volume_mm3 / 1000, 2)
+
+        measurements.append({
+            "label": name,
+            "value_cm3": volume_cm3
+        })
 
     return {
-        "wt_volume_cm3": round((wt_voxels * voxel_volume_mm3) / 1000, 2),
-        "tc_volume_cm3": round((tc_voxels * voxel_volume_mm3) / 1000, 2),
-        "et_volume_cm3": round((et_voxels * voxel_volume_mm3) / 1000, 2),
-        "shape": seg_data.shape,
-        "voxel_dims": voxel_dims
+        "measurements": measurements,
+        "shape": tuple(seg_data.shape),
+        "voxel_dims": voxel_dims,
+        "protocol_note": ""
     }
+
 def generate_pdf_report(original_image, gradcam_image, mask_image, predicted_class, confidence, all_probabilities, tumor_area, output_path):
     doc = SimpleDocTemplate(output_path, pagesize=A4)
     styles = getSampleStyleSheet()
@@ -372,57 +487,126 @@ def volume_demo():
 @login_required
 def volume_demo_analyze():
     if "flair_file" not in request.files or "seg_file" not in request.files:
-        return "Both FLAIR and Segmentation NIfTI files are required", 400
+        return "Both MRI and Segmentation NIfTI files are required", 400
 
     flair_file = request.files["flair_file"]
     seg_file = request.files["seg_file"]
-
-    if flair_file.filename == "" or seg_file.filename == "":
+    if not flair_file.filename or not seg_file.filename:
         return "No file selected", 400
+    def nifti_extension(name):
+        name = name.lower()
+        if name.endswith(".nii.gz"):
+            return ".nii.gz"
+        if name.endswith(".nii"):
+            return ".nii"
+        raise ValueError("Only NIfTI .nii or .nii.gz files are accepted.")
+    try:
+        flair_ext = nifti_extension(flair_file.filename)
+        seg_ext = nifti_extension(seg_file.filename)
 
-    unique_id = str(uuid.uuid4())[:8]
-    flair_path = os.path.join(app.config["UPLOAD_FOLDER"], f"flair_{unique_id}.nii.gz")
-    seg_path = os.path.join(app.config["UPLOAD_FOLDER"], f"seg_{unique_id}.nii.gz")
-    flair_file.save(flair_path)
-    seg_file.save(seg_path)
+        with tempfile.TemporaryDirectory(prefix="brain_volume_") as temp_dir:
+            flair_path = os.path.join(temp_dir, "mri" + flair_ext)
+            seg_path = os.path.join(temp_dir, "seg" + seg_ext)
 
-    flair_img = nib.load(flair_path)
-    flair_data = flair_img.get_fdata()
-    seg_img = nib.load(seg_path)
-    seg_data = seg_img.get_fdata()
+            flair_file.save(flair_path)
+            seg_file.save(seg_path)
 
-    tumor_pixel_counts = [np.sum(seg_data[:, :, i] > 0) for i in range(seg_data.shape[2])]
-    best_slice_idx = int(np.argmax(tumor_pixel_counts))
+            flair_img = nib.load(flair_path)
+            seg_img = nib.load(seg_path)
 
-    flair_slice = flair_data[:, :, best_slice_idx]
-    seg_slice = seg_data[:, :, best_slice_idx]
+            if len(flair_img.shape) != 3 or len(seg_img.shape) != 3:
+                raise ValueError("MRI and segmentation must both be 3D volumes.")
 
-    fig, axes = plt.subplots(1, 2, figsize=(10, 5))
-    axes[0].imshow(flair_slice.T, cmap="gray", origin="lower")
-    axes[0].set_title("FLAIR MRI")
-    axes[0].axis("off")
-    axes[1].imshow(flair_slice.T, cmap="gray", origin="lower")
-    axes[1].imshow(np.ma.masked_where(seg_slice.T == 0, seg_slice.T), cmap="jet", alpha=0.5, origin="lower")
-    axes[1].set_title("Tumor Overlay")
-    axes[1].axis("off")
-    plt.tight_layout()
+            if flair_img.shape != seg_img.shape or not np.allclose(
+                flair_img.affine, seg_img.affine, rtol=1e-4, atol=1e-3
+            ):
+                raise ValueError(
+                    "MRI and segmentation have different shapes or spatial alignment. "
+                    "Use a correctly aligned pair."
+                )
 
-    volume_image_path = os.path.join(app.config["UPLOAD_FOLDER"], f"volume_{unique_id}.png")
-    plt.savefig(volume_image_path)
-    plt.close()
+            seg_data = np.asanyarray(seg_img.dataobj)
 
-    volumes = calculate_tumor_volume(seg_path)
+            if not np.all(np.isfinite(seg_data)) or not np.all(
+                seg_data == np.round(seg_data)
+            ):
+                raise ValueError("Mask must be a finite integer labelmap.")
 
-    return render_template(
-        "volume_demo.html",
-        show_form=False,
-        case_id=f"Uploaded Patient Scan ({flair_file.filename})",
-        volume_image=volume_image_path,
-        wt_volume=volumes["wt_volume_cm3"],
-        tc_volume=volumes["tc_volume_cm3"],
-        et_volume=volumes["et_volume_cm3"],
-        shape=volumes["shape"],
-        voxel_dims=volumes["voxel_dims"]
-    )
+            label_values = np.unique(seg_data)
+
+            protocol = detect_volume_protocol(
+                flair_file.filename, seg_file.filename, label_values
+            )
+
+            volumes = calculate_tumor_volume(seg_path, protocol)
+
+            flair_data = flair_img.get_fdata()
+
+            if not np.all(np.isfinite(flair_data)):
+                raise ValueError("MRI contains invalid values.")
+
+            nonzero_counts = np.count_nonzero(seg_data != 0, axis=(0, 1))
+
+            best_slice_idx = (
+                int(np.argmax(nonzero_counts))
+                if np.any(nonzero_counts)
+                else int(seg_data.shape[2] // 2)
+            )
+
+            flair_slice = flair_data[:, :, best_slice_idx]
+            seg_slice = seg_data[:, :, best_slice_idx]
+
+            fig, axes = plt.subplots(1, 2, figsize=(10, 5))
+
+            axes[0].imshow(flair_slice.T, cmap="gray", origin="lower")
+            axes[0].set_title("MRI")
+            axes[0].axis("off")
+
+            axes[1].imshow(flair_slice.T, cmap="gray", origin="lower")
+            axes[1].imshow(
+                np.ma.masked_where(seg_slice.T == 0, seg_slice.T),
+                cmap="jet",
+                alpha=0.5,
+                origin="lower"
+            )
+            axes[1].set_title("Segmentation Overlay")
+            axes[1].axis("off")
+
+            fig.tight_layout()
+
+            unique_id = uuid.uuid4().hex
+            volume_image_path = os.path.join(
+                app.config["UPLOAD_FOLDER"],
+                f"volume_{unique_id}.png"
+            )
+
+            fig.savefig(volume_image_path)
+            plt.close(fig)
+
+        return render_template(
+            "volume_demo.html",
+            show_form=False,
+            case_id="Uploaded MRI scan",
+            volume_image=volume_image_path,
+            measurements=volumes["measurements"],
+            shape=volumes["shape"],
+            voxel_dims=volumes["voxel_dims"],
+            protocol_note=volumes["protocol_note"]
+        )
+
+    except Exception as exc:
+        message = str(exc)
+
+        if len(message) > 350:
+            message = (
+                "Unable to process this file pair. "
+                "Check NIfTI format and spatial alignment."
+            )
+
+        return render_template(
+            "volume_demo.html",
+            show_form=True,
+            error=message
+        ), 400
 if __name__ == "__main__":
        app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 7860)), debug=False)
