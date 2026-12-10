@@ -97,7 +97,7 @@
         <h1>🧠 3D Tumor Volume Analysis</h1>
         <div class="note">
             <strong>Note:</strong> Accurate 3D volume measurement requires full 3D MRI scans (NIfTI format),
-            not single 2D slices. Upload a patient's 3D FLAIR scan and its segmentation mask (both in NIfTI/.nii.gz format)
+            not single 2D slices. Upload a patient's 3D MRI scan and its segmentation mask (both in NIfTI/.nii.gz format)
             to calculate real tumor volume.
         </div>
         {% if error %}
@@ -105,7 +105,7 @@
         {% endif %}
         {% if show_form %}
         <form action="/volume-demo/analyze" method="POST" enctype="multipart/form-data">
-            <p><strong>FLAIR MRI file (.nii.gz):</strong></p>
+            <p><strong>3D MRI file (.nii or .nii.gz):</strong></p>
             <input type="file" name="flair_file" accept=".nii,.nii.gz" required>
             <p><strong>Segmentation Mask file (.nii.gz):</strong></p>
             <input type="file" name="seg_file" accept=".nii,.nii.gz" required>
