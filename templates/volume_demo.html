@@ -100,7 +100,9 @@
             not single 2D slices. Upload a patient's 3D FLAIR scan and its segmentation mask (both in NIfTI/.nii.gz format)
             to calculate real tumor volume.
         </div>
-
+        {% if error %}
+        <div class="note">{{ error }}</div>
+        {% endif %}
         {% if show_form %}
         <form action="/volume-demo/analyze" method="POST" enctype="multipart/form-data">
             <p><strong>FLAIR MRI file (.nii.gz):</strong></p>
@@ -115,12 +117,15 @@
         <div class="result-box">
             <h3 style="color:var(--text-primary);">Case: {{ case_id }}</h3>
             <p style="color:var(--text-secondary);">Image shape: {{ shape }} | Voxel dimensions: {{ voxel_dims }} mm</p>
-            <table>
-                <tr><th>Volume Type</th><th>Value</th></tr>
-                <tr><td>Whole Tumor (WT)</td><td>{{ wt_volume }} cm³</td></tr>
-                <tr><td>Tumor Core (TC)</td><td>{{ tc_volume }} cm³</td></tr>
-                <tr><td>Enhancing Tumor (ET)</td><td>{{ et_volume }} cm³</td></tr>
-            </table>
+           <table>
+               <tr><th>Volume Measurement</th><th>Volume (cm³)</th></tr>
+               {% for measurement in measurements %}
+               <tr>
+                   <td>{{ measurement.label }}</td>
+                   <td>{{ measurement.value_cm3 }}</td>
+               </tr>
+               {% endfor %}
+           </table>
         </div>
         {% endif %}
 
