@@ -400,7 +400,7 @@ def calculate_tumor_volume(seg_path, protocol, custom_labels=None):
             ("Segmented Tumor/Gland Region", (1,))])
     }
 
-      if protocol == "custom":
+    if protocol == "custom":
         if seg_img.header.get_xyzt_units()[0] != "mm":
             raise ValueError("Custom masks must have verified millimeter spatial units.")
 
