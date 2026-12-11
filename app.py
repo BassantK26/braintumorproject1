@@ -364,7 +364,7 @@ def detect_volume_protocol(mri_filename, seg_filename, label_values):
         "Please check the MRI and segmentation files."
     )
 
-def calculate_tumor_volume(seg_path, protocol):
+def calculate_tumor_volume(seg_path, protocol, custom_labels=None):
     seg_img = nib.load(seg_path)
     seg_data = np.asanyarray(seg_img.dataobj)
     if seg_data.ndim != 3:
@@ -400,10 +400,22 @@ def calculate_tumor_volume(seg_path, protocol):
             ("Segmented Tumor/Gland Region", (1,))])
     }
 
-    if protocol not in specifications:
-        raise ValueError("Unsupported segmentation format.")
+      if protocol == "custom":
+        if seg_img.header.get_xyzt_units()[0] != "mm":
+            raise ValueError("Custom masks must have verified millimeter spatial units.")
 
-    allowed_labels, regions = specifications[protocol]
+        selected = set(custom_labels or [])
+
+        if not selected or 0 in selected or not selected.issubset(labels):
+            raise ValueError(f"Select existing nonzero labels. Available labels: {sorted(labels)}")
+
+        allowed_labels = labels
+        regions = [("Selected Segmentation Region", tuple(sorted(selected)))]
+    else:
+        if protocol not in specifications:
+            raise ValueError("Unsupported segmentation format.")
+
+        allowed_labels, regions = specifications[protocol]
 
     if not labels.issubset(allowed_labels):
         raise ValueError("Segmentation labels are not supported.")
@@ -534,11 +546,52 @@ def volume_demo_analyze():
 
             label_values = np.unique(seg_data)
 
-            protocol = detect_volume_protocol(
-                flair_file.filename, seg_file.filename, label_values
-            )
+            mode = request.form.get("volume_mode", "automatic")
+            custom_labels = None
+            case_id = "Uploaded MRI scan"
 
-            volumes = calculate_tumor_volume(seg_path, protocol)
+            if mode == "automatic":
+                protocol = detect_volume_protocol(
+                    flair_file.filename, seg_file.filename, label_values
+                )
+
+            elif mode == "custom":
+                protocol = "custom"
+                available_labels = {int(v) for v in label_values}
+
+                if request.form.get("action") == "inspect":
+                    return render_template(
+                        "volume_demo.html", show_form=True, custom_mode=True,
+                        detected_labels=sorted(available_labels)
+                    )
+
+                tumor_type = request.form.get("tumor_type", "")
+
+                if tumor_type not in {"Glioma", "Meningioma", "Pituitary Adenoma"}:
+                    raise ValueError("Select the known tumor type.")
+
+                if flair_img.header.get_xyzt_units()[0] != "mm" or seg_img.header.get_xyzt_units()[0] != "mm":
+                    raise ValueError("Custom MRI and mask must have verified millimeter spatial units.")
+
+                raw_labels = request.form.get("custom_labels", "").strip()
+
+                if not re.fullmatch(r"[0-9]+(?:\s*,\s*[0-9]+)*", raw_labels):
+                    raise ValueError(f"Enter comma-separated integer labels. Available labels: {sorted(available_labels)}")
+
+                custom_labels = {int(v.strip()) for v in raw_labels.split(",")}
+
+                if not custom_labels or 0 in custom_labels or not custom_labels.issubset(available_labels):
+                    raise ValueError(f"Select existing nonzero labels. Available labels: {sorted(available_labels)}")
+
+                if request.form.get("confirm_labels") != "yes":
+                    raise ValueError("Confirm the selected labels using the mask documentation or specialist review.")
+
+                case_id = f"Uploaded MRI scan — {tumor_type} (user supplied)"
+
+            else:
+                raise ValueError("Invalid volume mode.")
+
+            volumes = calculate_tumor_volume(seg_path, protocol, custom_labels)
 
             flair_data = flair_img.get_fdata()
 
