@@ -598,7 +598,9 @@ def volume_demo_analyze():
             if not np.all(np.isfinite(flair_data)):
                 raise ValueError("MRI contains invalid values.")
 
-            nonzero_counts = np.count_nonzero(seg_data != 0, axis=(0, 1))
+            region_mask = (np.isin(seg_data, list(custom_labels))
+                           if protocol == "custom" else seg_data != 0)
+            nonzero_counts = np.count_nonzero(region_mask, axis=(0, 1))
 
             best_slice_idx = (
                 int(np.argmax(nonzero_counts))
@@ -608,6 +610,8 @@ def volume_demo_analyze():
 
             flair_slice = flair_data[:, :, best_slice_idx]
             seg_slice = seg_data[:, :, best_slice_idx]
+            if protocol == "custom":
+                seg_slice = np.where(region_mask[:, :, best_slice_idx], seg_slice, 0)
 
             fig, axes = plt.subplots(1, 2, figsize=(10, 5))
 
@@ -635,18 +639,18 @@ def volume_demo_analyze():
 
             fig.savefig(volume_image_path)
             plt.close(fig)
-
-        return render_template(
-            "volume_demo.html",
-            show_form=False,
-            case_id="Uploaded MRI scan",
-            volume_image=volume_image_path,
-            measurements=volumes["measurements"],
-            shape=volumes["shape"],
-            voxel_dims=volumes["voxel_dims"],
-            protocol_note=volumes["protocol_note"]
-        )
-
+            
+            return render_template(
+                "volume_demo.html",
+                show_form=False,
+                case_id=case_id,
+                volume_image=volume_image_path,
+                measurements=volumes["measurements"],
+                shape=volumes["shape"],
+                voxel_dims=volumes["voxel_dims"],
+                protocol_note=volumes["protocol_note"],
+                selected_labels=sorted(custom_labels) if custom_labels is not None else None
+            )
     except Exception as exc:
         message = str(exc)
 
@@ -659,7 +663,8 @@ def volume_demo_analyze():
         return render_template(
             "volume_demo.html",
             show_form=True,
-            error=message
+            error=message,
+            custom_mode=request.form.get("volume_mode") == "custom"
         ), 400
 if __name__ == "__main__":
        app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 7860)), debug=False)
