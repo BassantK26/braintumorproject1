@@ -103,32 +103,66 @@
         {% if error %}
         <div class="note">{{ error }}</div>
         {% endif %}
-        {% if show_form %}
+                {% if show_form %}
         <form action="/volume-demo/analyze" method="POST" enctype="multipart/form-data">
-            <p><strong>3D MRI file (.nii or .nii.gz):</strong></p>
+            <p><strong>Volume Analysis Mode:</strong></p>
+            <select name="volume_mode" id="volume_mode" onchange="toggleCustomMode()">
+                <option value="automatic" {% if not custom_mode %}selected{% endif %}>Automatic — Supported Datasets</option>
+                <option value="custom" {% if custom_mode %}selected{% endif %}>Custom — User-defined Labels</option>
+            </select>
+            <p><strong>3D MRI file (.nii / .nii.gz):</strong></p>
             <input type="file" name="flair_file" accept=".nii,.nii.gz" required>
-            <p><strong>Segmentation Mask file (.nii.gz):</strong></p>
+            <p><strong>Segmentation Mask (.nii / .nii.gz):</strong></p>
             <input type="file" name="seg_file" accept=".nii,.nii.gz" required>
-            <button type="submit">Calculate Volume</button>
+            <div id="custom_fields" {% if not custom_mode %}hidden{% endif %}>
+                <button type="submit" name="action" value="inspect">Inspect Mask Labels</button>
+                {% if detected_labels is defined %}
+                <div class="note">
+                    Detected labels: {{ detected_labels | join(', ') }}.
+                    Verify label meanings and re-upload the same files before calculating.
+                </div>
+                {% endif %}
+                <p><strong>Known Tumor Type:</strong></p>
+                <select name="tumor_type">
+                    <option value="">Select tumor type</option>
+                    <option value="Glioma">Glioma</option>
+                    <option value="Meningioma">Meningioma</option>
+                    <option value="Pituitary Adenoma">Pituitary Adenoma</option>
+                </select>
+                <p><strong>Selected Segmentation Labels:</strong></p>
+                <input type="text" name="custom_labels" placeholder="Example: 1, 2">
+                <p><label>
+                    <input type="checkbox" name="confirm_labels" value="yes">
+                    I confirm that the selected labels have been verified using mask documentation or specialist review.
+                </label></p>
+            </div>
+            <button type="submit" name="action" value="calculate">Calculate Volume</button>
         </form>
+        <script>
+            function toggleCustomMode() {
+                const isCustom = document.getElementById("volume_mode").value === "custom";
+                document.getElementById("custom_fields").hidden = !isCustom;
+            }
+            toggleCustomMode();
+        </script>
         {% else %}
         <img src="/{{ volume_image }}" alt="Volume Analysis">
-
         <div class="result-box">
             <h3 style="color:var(--text-primary);">Case: {{ case_id }}</h3>
             <p style="color:var(--text-secondary);">Image shape: {{ shape }} | Voxel dimensions: {{ voxel_dims }} mm</p>
-           <table>
-               <tr><th>Volume Measurement</th><th>Volume (cm³)</th></tr>
-               {% for measurement in measurements %}
-               <tr>
-                   <td>{{ measurement.label }}</td>
-                   <td>{{ measurement.value_cm3 }}</td>
-               </tr>
-               {% endfor %}
-           </table>
+            {% if selected_labels %}
+            <p>Selected labels: {{ selected_labels | join(', ') }}</p>
+            {% endif %}
+            <table>
+                <tr><th>Volume Type</th><th>Value</th></tr>
+                {% for measurement in measurements %}
+                <tr><td>{{ measurement.label }}</td><td>{{ measurement.value_cm3 }} cm³</td></tr>
+                {% endfor %}
+            </table>
+            <p style="color:var(--text-secondary);font-size:13px;line-height:1.5">{{ protocol_note }}</p>
         </div>
         {% endif %}
-
+        
         <a class="back-link" href="/">⬅ Back to Home</a>
                 <p style="text-align:center; margin-top:10px; font-size:13px;"><a href="/history" style="color:var(--text-secondary);">📋 History</a> &nbsp;|&nbsp; <a href="/logout" style="color:var(--text-secondary);">Logout</a></p>
     </div>
