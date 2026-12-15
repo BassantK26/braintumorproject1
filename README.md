@@ -1,306 +1,128 @@
-# Brain Tumor Detection System
+# Brain Tumor Detection System with Volume Measurement
 
-A deep learning web application for brain tumor classification, tumor segmentation, and explainable AI visualization using brain MRI images.
+## Project Overview
 
-## Features
+This project was developed as part of my Computer Science graduation project at the Arab Open University (AOU).
 
-- Brain MRI image upload
-- Four-class brain tumor classification:
+The main idea is to develop a web application that uses deep learning to assist in brain MRI analysis. The system combines tumor classification, segmentation, visual explanation, and tumor measurement in one application.
+
+## Main Features
+
+- Upload brain MRI images.
+- Classify images into four categories:
   - Glioma
   - Meningioma
+  - Pituitary Tumor
   - No Tumor
-  - Pituitary
-- Tumor segmentation using U-Net
-- Grad-CAM visualization for model explainability
-- Prediction confidence
-- Probability for each class
-- Tumor area estimation
-- PDF report generation
-- User signup and login
-- Previous analysis history
-- Brain tumor volume demo using NIfTI files
+- Display prediction confidence and class probabilities.
+- Generate tumor segmentation masks.
+- Visualize important image regions using Grad-CAM.
+- Estimate the percentage of the image occupied by the tumor.
+- Calculate 3D tumor volume using NIfTI files.
+- Generate downloadable PDF reports.
+- Create user accounts and securely manage login.
+- View previous analysis history.
 
 ## Classification Model
 
-The classification model uses MobileNetV2 with transfer learning.
+The classification model uses MobileNetV2 with transfer learning to classify brain MRI images into four categories.
 
-### Test Performance
-
-- Test Accuracy: 89.1%
-- Glioma Recall: 80.31%
-- Meningioma Recall: 83.33%
-- No Tumor Recall: 98.57%
-- Pituitary Recall: 98.00%
-
-### Confusion Matrix
-
-```text
-[[204  47   1   2]
- [  8 255  27  16]
- [  0   2 138   0]
- [  2   4   0 294]]
-```
-
-The main classification limitation is confusion between Glioma and Meningioma.
-
-47 Glioma test images were incorrectly classified as Meningioma.
-
-## Classification Improvement Experiments
-
-Several approaches were tested to improve the classification performance.
-
-These included:
-
-- Data augmentation
-- Class weighting
-- MobileNetV2 fine-tuning
-- Alternative preprocessing
-- Binary Glioma/Meningioma specialist classifier
-- Probability threshold tuning
-- MRI plane-aware threshold tuning
-
-None of these experiments produced a reliable improvement over the original classifier.
-
-Therefore, the original MobileNetV2 model with 89.1% test accuracy was retained as the final classification model.
-
-### Glioma/Meningioma Specialist Model
-
-A separate binary model was trained to distinguish between Glioma and Meningioma.
-
-Test Accuracy: 85.36%
-
-Confusion Matrix:
-
-```text
-[[192  62]
- [ 20 286]]
-```
-
-Results:
-
-- Correct Glioma: 192
-- Glioma classified as Meningioma: 62
-- Meningioma classified as Glioma: 20
-- Correct Meningioma: 286
-
-Because Glioma-to-Meningioma errors increased from 47 to 62, the specialist model was not used in the final application.
-
-## MRI Plane Error Analysis
-
-Classification errors were also analyzed according to MRI plane.
-
-### Glioma Error Rates
-
-- Axial: 7.1%
-- Coronal: 29.6%
-- Sagittal: 22.7%
-
-Glioma-to-Meningioma error rates were:
-
-- Axial: 4.7%
-- Coronal: 29.6%
-- Sagittal: 21.6%
-
-The analysis showed that Glioma classification was considerably more difficult in coronal and sagittal MRI views.
-
-### Meningioma Error Rates
-
-- Axial: 21.2%
-- Coronal: 15.1%
-- Sagittal: 10.8%
-
-Meningioma-to-Glioma confusion remained low:
-
-- Axial: 2.9%
-- Coronal: 2.3%
-- Sagittal: 2.4%
-
-This indicates that the Glioma/Meningioma confusion is mainly asymmetric.
+The model achieved a test accuracy of 89.10%.
 
 ## Segmentation Model
 
-Tumor segmentation is performed using a U-Net model.
+A U-Net model is used to identify the tumor region and generate a binary segmentation mask.
 
-The segmentation model was evaluated using 860 test MRI images.
+Segmentation is performed when the classification model predicts a tumor.
 
-### U-Net Test Performance
+The model achieved a soft Dice coefficient of 86.21% and a pixel accuracy of 99.56%.
 
-- Dice Score: 0.8799
-- IoU Score: 0.7855
-- Precision: 0.9135
-- Recall: 0.8486
-- Segmentation Threshold: 0.50
+## Explainable AI
 
-Several segmentation thresholds were evaluated.
+Grad-CAM is used to highlight the image regions that influence the classification model's prediction.
 
-The highest measured Dice score was approximately 0.8802 at a threshold of 0.30.
+This provides a visual explanation of the model's decision rather than presenting only the predicted class and confidence score.
 
-However, the difference compared with the existing 0.50 threshold was negligible.
+## Tumor Area Estimation
 
-Therefore, the original segmentation threshold of 0.50 was retained.
+The system estimates the tumor area as a percentage of the total image area using the predicted segmentation mask.
 
-## Grad-CAM Explainability
+This represents a two-dimensional measurement rather than the actual tumor volume.
 
-Grad-CAM is used to visualize the image regions that contributed to the classifier's prediction.
+## 3D Tumor Volume Measurement
 
-The Grad-CAM visualization was adjusted to improve clarity by:
+The application also includes a separate feature for calculating tumor volume using a 3D MRI scan and its corresponding segmentation mask in NIfTI format.
 
-- reducing excessive heatmap intensity,
-- suppressing very weak activations,
-- improving transparency of the overlay.
+Two measurement modes are available:
 
-Grad-CAM should be interpreted as an explanation of the classifier's decision.
+### Automatic Mode
 
-It does not represent the exact tumor boundary.
+Supports predefined segmentation protocols for glioma, meningioma, and pituitary tumors.
 
-Exact tumor localization is provided by the U-Net segmentation mask.
+### Custom Mode
+
+Allows users to inspect the available segmentation labels and select the labels corresponding to the tumor region.
+
+The volume is calculated using the number of selected tumor voxels and their physical dimensions. The final result is displayed in cubic centimeters (cm³).
+
+This feature requires an existing 3D segmentation mask and does not automatically generate one.
+
+## Model Performance
+
+| Metric | Result |
+|---|---:|
+| Classification Test Accuracy | 89.10% |
+| Segmentation Soft Dice | 86.21% |
+| Segmentation Pixel Accuracy | 99.56% |
+| Mean Thresholded Dice | 82.72% |
 
 ## Technologies Used
 
 - Python
-- Flask
-- TensorFlow
+- TensorFlow and Keras
 - MobileNetV2
 - U-Net
+- Grad-CAM
+- Flask
+- HTML, CSS and JavaScript
+- SQLite and SQLAlchemy
 - NumPy
-- Pillow
+- NiBabel
 - Matplotlib
-- Nibabel
 - ReportLab
-- Flask-Login
-- Flask-SQLAlchemy
-- SQLAlchemy
-- PostgreSQL
-- Gunicorn
+- Microsoft Azure
+- GitHub
 
-## Required Model Files
+## Deployment
 
-The application requires the following trained model files:
+The application is deployed on a Microsoft Azure virtual machine using Gunicorn, Nginx, and HTTPS.
 
-```text
-best_cnn_model.keras
-best_unet_model.keras
-```
+[Access the Web Application](https://brain-tumor-bassant.spaincentral.cloudapp.azure.com/login)
 
-Both model files should be available in the main project directory or in the deployment environment.
+## Limitations and Future Work
 
-## Installation
+Although the system achieved promising results, its performance may vary when using MRI images from different sources, scanning protocols, or image qualities.
 
-Clone the repository:
+Future improvements include:
 
-```bash
-git clone <your-repository-url>
-cd BrainTumorProject
-```
+- Training with larger and more diverse datasets.
+- Improving classification and segmentation performance.
+- Supporting automatic 3D tumor segmentation.
+- Conducting further testing with medical professionals.
+- Evaluating the system using more independent clinical data.
 
-Create a virtual environment:
+## Medical Disclaimer
 
-```bash
-python -m venv venv
-```
+This application was developed for academic and research purposes. It is intended to assist in MRI analysis and should not be used as a replacement for professional medical diagnosis.
 
-Activate the virtual environment on Windows:
+## Author
 
-```bash
-venv\Scripts\activate
-```
+**Bassant Ahmed Assem**
 
-Install the project dependencies:
+Computer Science Graduation Project
 
-```bash
-pip install -r requirements.txt
-```
+Arab Open University – Egypt
 
-## Run the Application Locally
+Academic Year 2026/2027
 
-Run:
-
-```bash
-python app.py
-```
-
-Then open:
-
-```text
-http://127.0.0.1:7860
-```
-
-## Environment Variables
-
-For production deployment, configure:
-
-```text
-SECRET_KEY
-DATABASE_URL
-```
-
-A local SQLite database can be used during development.
-
-Example:
-
-```text
-sqlite:///users.db
-```
-
-## Project Structure
-
-```text
-BrainTumorProject/
-│
-├── app.py
-├── requirements.txt
-├── Dockerfile
-├── README.md
-├── .gitignore
-├── best_cnn_model.keras
-├── best_unet_model.keras
-├── test_models.py
-│
-├── templates/
-│
-└── static/
-    └── uploads/
-        └── .gitkeep
-```
-
-## Current Model Performance Summary
-
-### Classification
-
-MobileNetV2
-
-Test Accuracy: 89.1%
-
-### Segmentation
-
-U-Net
-
-- Dice Score: 0.8799
-- IoU: 0.7855
-- Precision: 0.9135
-- Recall: 0.8486
-
-### Explainability
-
-Grad-CAM visualization is used to show regions influencing the classification decision.
-
-## Limitations
-
-The main limitation of the classification model is distinguishing Glioma from Meningioma.
-
-Error analysis showed that this problem is more noticeable in coronal and sagittal MRI views.
-
-Future work may include:
-
-- plane-specific classification models,
-- ROI-based classification,
-- larger and more diverse MRI datasets,
-- advanced CNN or vision transformer architectures,
-- segmentation-guided classification,
-- ensemble models.
-
-## Disclaimer
-
-This project is intended for research and educational purposes only.
-
-The predictions generated by this system are not intended to replace professional medical diagnosis, radiological interpretation, clinical judgment, or advice from qualified healthcare professionals.
+**Supervisor:** Dr. Eid Emary
